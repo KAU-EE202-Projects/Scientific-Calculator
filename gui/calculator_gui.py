@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
 from core.calculator import ScientificCalculator
 from core.custom_plotter import custom_plotter as CustomFunctionPlotter
 from core.solver import EquationSolver
-from utils.validator import InputValidator
+from core.validator import InputValidator
 
 ADD, SUB, MUL, DIV, POW = "+", "−", "×", "÷", "xʸ"
 PI = "π"
