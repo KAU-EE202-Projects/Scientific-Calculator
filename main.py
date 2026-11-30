@@ -314,7 +314,9 @@ class ScientificCalculatorGUI(QMainWindow):
                 self.a1.text(), self.b1.text(), self.c1.text(),
                 self.a2.text(), self.b2.text(), self.c2.text())
             x, y = self.solver.solve_system(a1, b1, c1, a2, b2, c2)
-            self.lblResult.setText(f"x = {format_number(x)}\ny = {format_number(y)}")
+            self.lblResult.setText(f"x = {x:.3f}\ny = {y:.3f}")
+
+            
         except (ValueError, ArithmeticError) as error:
             self.lblResult.setText("")
             QMessageBox.warning(self, "Equation Solver", error_message(error))
