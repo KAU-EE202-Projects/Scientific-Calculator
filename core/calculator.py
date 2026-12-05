@@ -188,6 +188,7 @@ class ScientificCalculator:
         if self.peek() == "^":
             self.take()
             exponent = self.read_sign()  # allows 2^-1, and 2^3^2 = 2^(3^2)
+            base, exponent = self.validator.validate_power(base, exponent)
             return self.power(base, exponent)
         return base
 
