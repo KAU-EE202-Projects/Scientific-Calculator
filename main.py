@@ -3,6 +3,7 @@ import os
 import sys
 
 from PyQt6 import uic
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import QApplication, QMainWindow, QMenu, QMessageBox, QPushButton, QVBoxLayout
 
@@ -13,7 +14,33 @@ from core.validator import InputValidator
 
 UI_FILE = os.path.join(os.path.dirname(__file__), "calculator.ui")
 
-OPERATORS = ["+", "-", "×", "÷", "xʸ"]
+# What each key writes in the expression (keys not listed write their own text)
+KEY_TEXT = {
+    "xʸ": "^",
+    "x!": "!",
+    "√": "√(",
+    "eˣ": "e^(",
+    "sin": "sin(",
+    "cos": "cos(",
+    "tan": "tan(",
+    "sin⁻¹": "sin⁻¹(",
+    "cos⁻¹": "cos⁻¹(",
+    "tan⁻¹": "tan⁻¹(",
+    "ln": "ln(",
+    "log": "log(",
+}
+
+# After "=", these keys continue from the answer: "=" then "+" gives "Ans+"
+CONTINUE_KEYS = ["+", "-", "×", "÷", "xʸ", "x!"]
+
+# Parts that the ⌫ key deletes in one go
+WHOLE_PARTS = ["sin⁻¹(", "cos⁻¹(", "tan⁻¹(", "sin(", "cos(", "tan(", "ln(", "log(", "√(", "e^(", "Ans"]
+
+# Keyboard keys that work like calculator keys
+KEYBOARD = {"*": "×", "/": "÷", "^": "xʸ", "!": "x!"}
+KEYBOARD_KEYS = list("0123456789.+-()=") + ["×", "÷", "xʸ", "x!"]
+
+MAX_LENGTH = 80
 
 # Same order as the items of comboFunction in Designer
 PLOT_KEYS = ["linear", "quadratic", "cubic", "sin", "cos", "exponential", "ln", "custom"]
@@ -31,11 +58,9 @@ class ScientificCalculatorGUI(QMainWindow):
         self.plotter = custom_plotter()
         self.validator = InputValidator()
 
-        # What the calculator remembers between key presses
-        self.first_number = None     # number typed before the operator
-        self.operator = None         # operator waiting for "="
-        self.new_number = True       # next digit starts a new number
-        self.after_operator = False  # the last key pressed was an operator
+        # What the calculator remembers
+        self.expression = ""         # the expression being typed, e.g. "4+5×10"
+        self.just_evaluated = False  # True right after "=" is pressed
         self.shift_on = False
         self.error_shown = False
 
@@ -52,6 +77,9 @@ class ScientificCalculatorGUI(QMainWindow):
         self.normal_style = {}
         for button in list(self.shift_keys) + [self.btnShift]:
             self.normal_style[button] = button.styleSheet()
+
+        # Let typed keys reach the window instead of the screen
+        self.screen.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
         self.connect_calculator()
         self.connect_solver()
@@ -85,7 +113,7 @@ class ScientificCalculatorGUI(QMainWindow):
         self.function_changed(self.comboFunction.currentIndex())
 
     def create_menu(self):
-        # One ☰ menu shared by the three pages
+        # One ≡ menu shared by the three pages
         menu = QMenu(self)
         group = QActionGroup(self)
 
@@ -112,7 +140,8 @@ class ScientificCalculatorGUI(QMainWindow):
         self.stackedWidget.setCurrentWidget(self.calcPage)
         self.calc_action.setChecked(True)
         self.setWindowTitle("Scientific Calculator")
-        self.resize(502, 680)
+        self.resize(502, 760)
+        self.setFocus()  # so the keyboard works on the calculator
 
     def show_solver(self):
         self.stackedWidget.setCurrentWidget(self.solverPage)
@@ -129,147 +158,118 @@ class ScientificCalculatorGUI(QMainWindow):
     # ================= calculator page =================
 
     def button_clicked(self):
-        text = self.sender().text()
+        self.press(self.sender().text())
 
-        if text == "Shift":
+    def keyPressEvent(self, event):
+        # Typing on the keyboard works like pressing the keys
+        if self.stackedWidget.currentWidget() != self.calcPage:
+            super().keyPressEvent(event)
+            return
+
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.press("=")
+        elif event.key() == Qt.Key.Key_Backspace:
+            self.press("⌫")
+        elif event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Delete):
+            self.press("C")
+        else:
+            key = KEYBOARD.get(event.text(), event.text())
+            if key in KEYBOARD_KEYS:
+                self.press(key)
+            else:
+                super().keyPressEvent(event)
+
+    def press(self, key):
+        if key == "Shift":
             self.set_shift(not self.shift_on)
             return
 
-        # After an error, any key clears it first
+        # A Shift function was used: Shift works for one key only
+        if self.shift_on and key in [shifted for normal, shifted in self.shift_keys.values()]:
+            self.set_shift(False)
+
+        # A new key hides the error message; the expression stays so it can be fixed
         if self.error_shown:
-            self.clear_all()
-            if not (text.isdigit() or text in [".", "π"]):
-                return
+            self.show_result("0")
 
         try:
-            if text.isdigit():
-                self.add_digit(text)
-            elif text == ".":
-                self.add_point()
-            elif text == "π":
-                self.add_pi()
-            elif text in OPERATORS:
-                self.choose_operator(text)
-            elif text == "=":
+            if key == "=":
                 self.equals()
-            elif text == "⌫":
-                self.backspace()
-            elif text == "C":
+            elif key == "C":
                 self.clear_all()
+            elif key == "⌫":
+                self.backspace()
+            elif key == "±":
+                self.start_new_expression(key)
+                self.toggle_sign()
             else:
-                self.apply_function(text)
+                self.start_new_expression(key)
+                self.write(KEY_TEXT.get(key, key))
         except (ValueError, ArithmeticError, TypeError) as error:
             self.show_error(error_message(error))
 
-    def add_digit(self, digit):
-        text = self.screen.text()
-        if self.new_number or text == "0":
-            text = digit
-        elif len(text.replace("-", "").replace(".", "")) < 15:
-            text = text + digit
-        self.screen.setText(text)
-        self.new_number = False
-        self.after_operator = False
+        if not self.just_evaluated:
+            self.exprLine.setText(self.expression)
 
-    def add_point(self):
-        text = self.screen.text()
-        if self.new_number:
-            text = "0."
-        elif "." not in text:
-            text = text + "."
-        self.screen.setText(text)
-        self.new_number = False
-        self.after_operator = False
+    def start_new_expression(self, key):
+        # After "=", an operator continues from the answer; any other key starts again
+        if not self.just_evaluated:
+            return
+        self.just_evaluated = False
+        if key in CONTINUE_KEYS:
+            self.expression = "Ans"
+        else:
+            self.expression = ""
+            self.show_result("0")
 
-    def add_pi(self):
-        self.screen.setText(format_number(self.calc.pi()))
-        self.new_number = True
-        self.after_operator = False
+    def write(self, text):
+        if len(self.expression) + len(text) <= MAX_LENGTH:
+            self.expression += text
+
+    def toggle_sign(self):
+        # Put a minus sign before the last number, or remove it if it is already there
+        text = self.expression
+        start = len(text)
+        while start > 0 and (text[start - 1].isdigit() or text[start - 1] == "."):
+            start -= 1
+        before, number = text[:start], text[start:]
+
+        if before.endswith("-") and (len(before) == 1 or before[-2] in "+-×÷^("):
+            self.expression = before[:-1] + number
+        else:
+            self.expression = before + "-" + number
 
     def backspace(self):
-        if self.new_number:
-            return  # a result is on the screen, nothing to delete
-        text = self.screen.text()[:-1]
-        if text == "" or text == "-":
-            text = "0"
-        self.screen.setText(text)
+        self.just_evaluated = False  # go back to editing the expression
+        for part in WHOLE_PARTS:
+            if self.expression.endswith(part):
+                self.expression = self.expression[:-len(part)]
+                return
+        self.expression = self.expression[:-1]
 
     def clear_all(self):
         self.calc.clear()
-        self.first_number = None
-        self.operator = None
-        self.new_number = True
-        self.after_operator = False
+        self.expression = ""
+        self.just_evaluated = False
         self.show_result("0")
 
-    def choose_operator(self, op):
-        if self.operator is not None and not self.after_operator:
-            # 5 + 3 + ... : finish 5 + 3 first
-            self.first_number = self.calculate(self.first_number, self.operator, self.current_value())
-            self.show_result(format_number(self.first_number))
-        elif self.operator is None:
-            self.first_number = self.current_value()
-        # two operators in a row: the last one replaces the first
-        self.operator = op
-        self.new_number = True
-        self.after_operator = True
-
     def equals(self):
-        if self.operator is None:
-            return
-        result = self.calculate(self.first_number, self.operator, self.current_value())
-        self.first_number = None
-        self.operator = None
-        self.after_operator = False
-        self.show_result(format_number(result))
-        self.new_number = True
-
-    def calculate(self, a, op, b):
-        if op == "+":
-            return self.calc.add(a, b)
-        if op == "-":
-            return self.calc.subtract(a, b)
-        if op == "×":
-            return self.calc.multiply(a, b)
-        if op == "÷":
-            self.validator.validate_non_zero(b)
-            return self.calc.divide(a, b)
-        if op == "xʸ":
-            return self.calc.power(a, b)
-
-    def apply_function(self, name):
-        if self.shift_on:
-            self.set_shift(False)  # Shift works for one key only
-        value = self.current_value()
-
-        if name == "sin":
-            result = self.calc.sin(value)
-        elif name == "cos":
-            result = self.calc.cos(value)
-        elif name == "tan":
-            result = self.calc.tan(value)
-        elif name == "sin⁻¹":
-            result = self.calc.arcsin(self.validator.validate_domain("arcsin", value))
-        elif name == "cos⁻¹":
-            result = self.calc.arccos(self.validator.validate_domain("arccos", value))
-        elif name == "tan⁻¹":
-            result = self.calc.arctan(value)
-        elif name == "√":
-            result = self.calc.root(self.validator.validate_domain("sqrt", value))
-        elif name == "ln":
-            result = self.calc.ln(self.validator.validate_domain("ln", value))
-        elif name == "log":
-            result = self.calc.log(self.validator.validate_domain("log", value))
-        elif name == "x!":
-            result = self.calc.factorial(self.validator.validate_domain("factorial", value))
-        elif name == "eˣ":
-            result = self.calc.exp(value)
-        else:
+        if self.expression == "":
             return
 
-        self.show_result(format_number(result))
-        self.new_number = True
-        self.after_operator = False
+        # Close brackets the user left open: "√(16" -> "√(16)"
+        missing = self.expression.count("(") - self.expression.count(")")
+        if missing > 0:
+            self.expression += ")" * missing
+        self.exprLine.setText(self.expression)
+
+        result = self.calc.evaluate(self.expression, self.validator)
+        text = format_number(result)
+
+        self.calc.set_memory(result)  # the answer is kept for the Ans key
+        self.exprLine.setText(self.expression + " =")
+        self.show_result(text)
+        self.just_evaluated = True
 
     def set_shift(self, on):
         self.shift_on = on
@@ -293,9 +293,6 @@ class ScientificCalculatorGUI(QMainWindow):
         else:
             self.btnAngle.setText("deg / RAD")
 
-    def current_value(self):
-        return float(self.screen.text())
-
     def show_result(self, text):
         self.screen.setText(text)
         self.screen.setStyleSheet("")
@@ -314,9 +311,7 @@ class ScientificCalculatorGUI(QMainWindow):
                 self.a1.text(), self.b1.text(), self.c1.text(),
                 self.a2.text(), self.b2.text(), self.c2.text())
             x, y = self.solver.solve_system(a1, b1, c1, a2, b2, c2)
-            self.lblResult.setText(f"x = {x:.3f}\ny = {y:.3f}")
-
-            
+            self.lblResult.setText(f"x = {format_number(round(x, 2))}\ny = {format_number(round(y, 2))}")
         except (ValueError, ArithmeticError) as error:
             self.lblResult.setText("")
             QMessageBox.warning(self, "Equation Solver", error_message(error))
