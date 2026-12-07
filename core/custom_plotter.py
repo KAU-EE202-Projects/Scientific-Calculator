@@ -40,6 +40,8 @@ def _parse_expression(expression):
     try:
         tokens = tokenize.generate_tokens(io.StringIO(expression).readline)
         for token in tokens:
+            if token.type == tokenize.COMMENT:
+                raise ValueError("Comments are not supported in mathematical expressions")
             if token.type in (tokenize.NEWLINE, tokenize.ENDMARKER):
                 continue
             if previous:
@@ -91,6 +93,13 @@ class custom_plotter(FunctionPlotter):
                 left, right = calculate(node.left), calculate(node.right)
                 if isinstance(node.op, ast.Div):
                     mark_zero_crossings(right)
+
+                    # An even power can hide a zero crossing of its base.
+                    denominator = node.right
+                    if isinstance(denominator, ast.BinOp) and isinstance(denominator.op, ast.Pow):
+                        exponent = calculate(denominator.right)
+                        if np.ndim(exponent) == 0 and exponent > 0:
+                            mark_zero_crossings(calculate(denominator.left))
                 if isinstance(node.op, ast.Pow) and np.ndim(right) == 0 and right < 0:
                     mark_zero_crossings(left)
                 return _OPERATIONS[type(node.op)](left, right)
@@ -115,7 +124,7 @@ class custom_plotter(FunctionPlotter):
 
         valid = np.isfinite(values)
         if not valid.any():
-            raise ValueError("The function has no finite real values in this interval")
+            raise ValueError("No finite real values found at this resolution. Try a narrower interval.")
         return np.where(valid, values, np.nan), gaps
 
     def evaluate_custom(self, expression: str, x: np.ndarray):
@@ -123,7 +132,7 @@ class custom_plotter(FunctionPlotter):
         return values
 
     def plot_custom(self, expression: str, start: float, end: float):
-        x = np.linspace(start, end, self._num_points)
+        x = np.linspace(start, end, 16385)
         y, gaps = self._evaluate(expression, x)
 
         # Give Matplotlib a gap wherever a sampled denominator crosses zero.

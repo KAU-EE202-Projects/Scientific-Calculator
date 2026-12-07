@@ -74,17 +74,22 @@ class FunctionPlotter:
         y_axes = x_axes ** 3
         self.draw_graph(x_axes, y_axes, "Cubic Function")
 
-    ''' **Note**
-    Trigonometric plots use radians.  
-    '''
+    def _trig_samples(self, start, end):
+        segments = (end - start) / math.tau * 32
+        if not math.isfinite(segments) or segments > 65536:
+            raise ValueError("Too many oscillations. Choose a narrower interval.")
 
+        count = max(self._num_points, math.ceil(segments) + 1)
+        return np.linspace(start, end, count)
+
+    
     def plot_sin(self, start: float, end: float): #Setting x,y vlaues for sin finction
-        x_axes = np.linspace(start,end, self._num_points)
+        x_axes = self._trig_samples(start, end)
         y_axes = np.sin(x_axes) #Using Radian, if the User Enters in degree it must be converted to radian
         self.draw_graph(x_axes, y_axes, "Sin Function")
     
     def plot_cos(self, start: float, end: float): #Setting x,y vlaues for Cos finction
-        x_axes = np.linspace(start,end, self._num_points)
+        x_axes = self._trig_samples(start, end)
         y_axes = np.cos(x_axes) #Using Radian, if the User Enters in degree it must be converted to radian
         self.draw_graph(x_axes, y_axes , "Cos Function")
 
