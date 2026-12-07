@@ -234,7 +234,12 @@ class ScientificCalculator:
         if name == "cos":
             return self.cos(value)
         if name == "tan":
-            if abs(self.cos(value)) < 1e-12:
+            if self.angleMode == "degree":
+                at_pole = abs(math.remainder(value, 180.0)) == 90.0
+            else:
+                at_pole = abs(math.remainder(value, math.pi)) == math.pi / 2
+
+            if at_pole:
                 raise ValueError("tan is undefined for this angle")
             return self.tan(value)
         if name == "sin⁻¹":

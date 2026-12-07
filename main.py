@@ -60,6 +60,7 @@ class ScientificCalculatorGUI(QMainWindow):
 
         # What the calculator remembers
         self.expression = ""         # the expression being typed, e.g. "4+5×10"
+        self.entry_too_long = False
         self.just_evaluated = False  # True right after "=" is pressed
         self.shift_on = False
         self.error_shown = False
@@ -180,6 +181,10 @@ class ScientificCalculatorGUI(QMainWindow):
                 super().keyPressEvent(event)
 
     def press(self, key):
+        if self.entry_too_long and key not in ("C", "⌫"):
+            self.show_error(f"Maximum {MAX_LENGTH} characters. Backspace or clear to edit.")
+            return
+        
         if key == "Shift":
             self.set_shift(not self.shift_on)
             return
@@ -200,7 +205,9 @@ class ScientificCalculatorGUI(QMainWindow):
             elif key == "⌫":
                 self.backspace()
             elif key == "±":
-                self.start_new_expression(key)
+                if self.just_evaluated:
+                    self.expression = "Ans"
+                    self.just_evaluated = False
                 self.toggle_sign()
             else:
                 self.start_new_expression(key)
@@ -223,23 +230,58 @@ class ScientificCalculatorGUI(QMainWindow):
             self.show_result("0")
 
     def write(self, text):
-        if len(self.expression) + len(text) <= MAX_LENGTH:
-            self.expression += text
+        self.set_entry(self.expression + text)
+
+    def set_entry(self, text):
+        if len(text) > MAX_LENGTH:
+            self.entry_too_long = True
+            raise ValueError(f"Maximum {MAX_LENGTH} characters. Backspace or clear to edit.")
+        self.expression = text
 
     def toggle_sign(self):
-        # Put a minus sign before the last number, or remove it if it is already there
         text = self.expression
         start = len(text)
-        while start > 0 and (text[start - 1].isdigit() or text[start - 1] == "."):
+
+        while start and text[start - 1] == "!":
             start -= 1
-        before, number = text[:start], text[start:]
 
-        if before.endswith("-") and (len(before) == 1 or before[-2] in "+-×÷^("):
-            self.expression = before[:-1] + number
+        operand = text[:start]
+        if operand.endswith(")"):
+            depth = 1
+            start -= 1
+            while start and depth:
+                start -= 1
+                if text[start] == ")":
+                    depth += 1
+                elif text[start] == "(":
+                    depth -= 1
+
+            if depth:
+                raise ValueError("Check the parentheses before changing sign")
+
+            for function in self.calc.FUNCTIONS:
+                if text[:start].endswith(function):
+                    start -= len(function)
+                    break
+        elif operand.endswith("Ans"):
+            start -= 3
+        elif operand.endswith("π"):
+            start -= 1
         else:
-            self.expression = before + "-" + number
+            while start and (text[start - 1].isdigit() or text[start - 1] == "."):
+                start -= 1
 
+        prefix = text[:start]
+        if prefix.endswith("-") and (len(prefix) == 1 or prefix[-2] in "+-×÷^("):
+            prefix = prefix[:-1]
+        elif prefix and prefix[-1] not in "+-×÷^(" and start < len(text):
+            prefix += "×-"
+        else:
+            prefix += "-"
+
+        self.set_entry(prefix + text[start:])
     def backspace(self):
+        self.entry_too_long = False
         self.just_evaluated = False  # go back to editing the expression
         for part in WHOLE_PARTS:
             if self.expression.endswith(part):
@@ -248,6 +290,7 @@ class ScientificCalculatorGUI(QMainWindow):
         self.expression = self.expression[:-1]
 
     def clear_all(self):
+        self.entry_too_long = False
         self.calc.clear()
         self.expression = ""
         self.just_evaluated = False
@@ -260,7 +303,7 @@ class ScientificCalculatorGUI(QMainWindow):
         # Close brackets the user left open: "√(16" -> "√(16)"
         missing = self.expression.count("(") - self.expression.count(")")
         if missing > 0:
-            self.expression += ")" * missing
+            self.set_entry(self.expression + ")" * missing)
         self.exprLine.setText(self.expression)
 
         result = self.calc.evaluate(self.expression, self.validator)
@@ -311,7 +354,7 @@ class ScientificCalculatorGUI(QMainWindow):
                 self.a1.text(), self.b1.text(), self.c1.text(),
                 self.a2.text(), self.b2.text(), self.c2.text())
             x, y = self.solver.solve_system(a1, b1, c1, a2, b2, c2)
-            self.lblResult.setText(f"x = {format_number(round(x, 2))}\ny = {format_number(round(y, 2))}")
+            self.lblResult.setText(f"x = {format_number(x)}\ny = {format_number(y)}")
         except (ValueError, ArithmeticError) as error:
             self.lblResult.setText("")
             QMessageBox.warning(self, "Equation Solver", error_message(error))
@@ -357,7 +400,7 @@ class ScientificCalculatorGUI(QMainWindow):
 def format_number(value):
     if not math.isfinite(value):
         raise OverflowError("Result is too large")
-    if abs(value) < 1e-12:
+    if value == 0:
         return "0"  # e.g. cos(90) gives 6e-17
     if value == int(value) and abs(value) < 1e15:
         return str(int(value))  # 25.0 -> 25
