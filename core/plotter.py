@@ -1,17 +1,11 @@
 # Matplotlib Plotting Engine Integrated with PyQt
 
-''' **Note**
-You have to download matblot and PyQt by entring:
-"pip install matplotlib"
-then -->
-"python -m pip install PyQt6"
-in the terminal
-'''
+# Install the libraries once, in the terminal:
+#   pip install matplotlib PyQt6
 
 #Importing Libraries
 import math
 import re
-import matplotlib.pyplot as plt #Importing plot
 import numpy as np #Import numpy to convert numbers into arrays
 from matplotlib.figure import Figure #importing figure class from matplotlib.figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas #Importing FigureCanvasQTAgg class to display the plot in the UI
@@ -20,10 +14,10 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas 
 class FunctionPlotter:
 
     def __init__(self):
-       self._figure = Figure()
-       self._axes = self._figure.add_subplot(111) #Setting the numbers of rows and columbs in the canvas
-       self._canvas = FigureCanvas(self._figure)
-       self._num_points = 200
+        self._figure = Figure()
+        self._axes = self._figure.add_subplot(111)  # one graph: 1 row, 1 column, plot number 1
+        self._canvas = FigureCanvas(self._figure)
+        self._num_points = 200
 
     @staticmethod
     def parse_limit(value):
@@ -82,30 +76,27 @@ class FunctionPlotter:
         count = max(self._num_points, math.ceil(segments) + 1)
         return np.linspace(start, end, count)
 
-    
-    def plot_sin(self, start: float, end: float): #Setting x,y vlaues for sin finction
+    def plot_sin(self, start: float, end: float): #Setting x,y values for the sin function
         x_axes = self._trig_samples(start, end)
         y_axes = np.sin(x_axes) #Using Radian, if the User Enters in degree it must be converted to radian
         self.draw_graph(x_axes, y_axes, "f(x) = sin(x)")
-    
-    def plot_cos(self, start: float, end: float): #Setting x,y vlaues for Cos finction
+
+    def plot_cos(self, start: float, end: float): #Setting x,y values for the cos function
         x_axes = self._trig_samples(start, end)
         y_axes = np.cos(x_axes) #Using Radian, if the User Enters in degree it must be converted to radian
         self.draw_graph(x_axes, y_axes , "f(x) = cos(x)")
 
-    def plot_exponential(self, start: float, end: float): #Setting x,y vlaues for exponential finction
+    def plot_exponential(self, start: float, end: float): #Setting x,y values for the exponential function
         x_axes = np.linspace(start,end, self._num_points)
-        y_axes = np.e ** x_axes
+        y_axes = np.exp(x_axes)
         self.draw_graph(x_axes, y_axes, "f(x) = e^x")
 
-    ''' **Note**
-    The intervals of the ln function must be > 0
-    '''
+    # ln(x) needs x > 0 (InputValidator.validate_plot_range checks the start)
     def plot_ln(self, start: float, end: float): #Setting x,y values for ln Function
         x_axes = np.linspace(start,end, self._num_points)
         y_axes = np.log(x_axes)
         self.draw_graph(x_axes, y_axes , "f(x) = ln(x)")
-    
+
     #Setting the graph data and setting
     def draw_graph(self, x, y, title: str, zoom_y=False):
        if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):

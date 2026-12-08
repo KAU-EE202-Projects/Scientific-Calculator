@@ -28,48 +28,48 @@ class ScientificCalculator:
 
     def sin(self, angle):
         rad = math.radians(angle) if self.angleMode == "degree" else angle
-        return float(math.sin(rad))
+        return math.sin(rad)
 
     def cos(self, angle):
         rad = math.radians(angle) if self.angleMode == "degree" else angle
-        return float(math.cos(rad))
+        return math.cos(rad)
 
     def tan(self, angle):
         rad = math.radians(angle) if self.angleMode == "degree" else angle
-        return float(math.tan(rad))
+        return math.tan(rad)
 
     def arcsin(self, value):
         rad = math.asin(value)
-        return float(math.degrees(rad)) if self.angleMode == "degree" else float(rad)
+        return math.degrees(rad) if self.angleMode == "degree" else rad
 
     def arccos(self, value):
         rad = math.acos(value)
-        return float(math.degrees(rad)) if self.angleMode == "degree" else float(rad)
+        return math.degrees(rad) if self.angleMode == "degree" else rad
 
     def arctan(self, value):
         rad = math.atan(value)
-        return float(math.degrees(rad)) if self.angleMode == "degree" else float(rad)
+        return math.degrees(rad) if self.angleMode == "degree" else rad
 
     def ln(self, value):
-        return float(math.log(value))
+        return math.log(value)
 
     def log(self, value):
-        return float(math.log10(value))
+        return math.log10(value)
 
     def power(self, base, exponent):
-        return float(math.pow(base, exponent))
+        return math.pow(base, exponent)
 
     def root(self, value, n=2.0):
         return float(value ** (1.0 / n))
 
     def exp(self, value):
-        return float(math.exp(value))
+        return math.exp(value)
 
     def factorial(self, n):
         return float(math.factorial(int(n)))
 
     def pi(self):
-        return float(math.pi)
+        return math.pi
 
     def switch_angle_mode(self):
         self.angleMode = "degree" if self.angleMode == "radian" else "radian"
