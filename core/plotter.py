@@ -107,14 +107,15 @@ class FunctionPlotter:
         self.draw_graph(x_axes, y_axes , "f(x) = ln(x)")
     
     #Setting the graph data and setting
-    def draw_graph(self, x, y, title: str):
+    def draw_graph(self, x, y, title: str, zoom_y=False):
        if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
         raise ValueError("Cannot plot these values. Try another interval")
 
        self._axes.clear()
        self._axes.plot(x, y)
        self._axes.set_xlim(x[0], x[-1])
-       self._limit_y_range(y)
+       if zoom_y:  # only custom plots with an asymptote ask for this
+           self._limit_y_range(y)
 
        # Draw the x-axis (y = 0) and y-axis (x = 0) as black lines.
        # Save the y-limits first so these lines do not rescale the graph.
