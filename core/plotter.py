@@ -62,17 +62,17 @@ class FunctionPlotter:
     def plot_linear(self, start: float, end: float): #Setting X,Y Values for the Linear Function
         x_axes = np.linspace(start,end, self._num_points)
         y_axes = x_axes
-        self.draw_graph(x_axes, y_axes, "Linear Function")
+        self.draw_graph(x_axes, y_axes, "f(x) = x")
 
     def plot_quadratic(self, start: float, end: float): #Setting X,Y Values for the Quadratic Function
         x_axes = np.linspace(start,end, self._num_points)
         y_axes = x_axes ** 2
-        self.draw_graph(x_axes, y_axes, "Quadratic Function")
+        self.draw_graph(x_axes, y_axes, "f(x) = x^2")
 
     def plot_cubic(self, start: float, end: float): #Setting X,Y Values for the Cubic Function
         x_axes = np.linspace(start,end, self._num_points)
         y_axes = x_axes ** 3
-        self.draw_graph(x_axes, y_axes, "Cubic Function")
+        self.draw_graph(x_axes, y_axes, "f(x) = x^3")
 
     def _trig_samples(self, start, end):
         segments = (end - start) / math.tau * 32
@@ -86,17 +86,17 @@ class FunctionPlotter:
     def plot_sin(self, start: float, end: float): #Setting x,y vlaues for sin finction
         x_axes = self._trig_samples(start, end)
         y_axes = np.sin(x_axes) #Using Radian, if the User Enters in degree it must be converted to radian
-        self.draw_graph(x_axes, y_axes, "Sin Function")
+        self.draw_graph(x_axes, y_axes, "f(x) = sin(x)")
     
     def plot_cos(self, start: float, end: float): #Setting x,y vlaues for Cos finction
         x_axes = self._trig_samples(start, end)
         y_axes = np.cos(x_axes) #Using Radian, if the User Enters in degree it must be converted to radian
-        self.draw_graph(x_axes, y_axes , "Cos Function")
+        self.draw_graph(x_axes, y_axes , "f(x) = cos(x)")
 
     def plot_exponential(self, start: float, end: float): #Setting x,y vlaues for exponential finction
         x_axes = np.linspace(start,end, self._num_points)
         y_axes = np.e ** x_axes
-        self.draw_graph(x_axes, y_axes, "Exponential Function")
+        self.draw_graph(x_axes, y_axes, "f(x) = e^x")
 
     ''' **Note**
     The intervals of the ln function must be > 0
@@ -104,7 +104,7 @@ class FunctionPlotter:
     def plot_ln(self, start: float, end: float): #Setting x,y values for ln Function
         x_axes = np.linspace(start,end, self._num_points)
         y_axes = np.log(x_axes)
-        self.draw_graph(x_axes, y_axes , "ln Function")
+        self.draw_graph(x_axes, y_axes , "f(x) = ln(x)")
     
     #Setting the graph data and setting
     def draw_graph(self, x, y, title: str):
@@ -114,7 +114,17 @@ class FunctionPlotter:
        self._axes.clear()
        self._axes.plot(x, y)
        self._axes.set_xlim(x[0], x[-1])
-       self._axes.set_title(title)
+
+       # Draw the x-axis (y = 0) and y-axis (x = 0) as black lines.
+       # Save the y-limits first so these lines do not rescale the graph.
+       y_limits = self._axes.get_ylim()
+       self._axes.axhline(0, color="black", linewidth=0.8)
+       self._axes.axvline(0, color="black", linewidth=0.8)
+       self._axes.set_ylim(y_limits)
+
+       # Title shows the equation and the plotting interval, e.g.
+       # "f(x) = sin(x),  0 ≤ x ≤ 6.28319"  (:g removes extra zeros)
+       self._axes.set_title(f"{title},  {x[0]:g} ≤ x ≤ {x[-1]:g}")
        self._axes.set_xlabel("X")
        self._axes.set_ylabel("Y")
        self._axes.grid(True)
