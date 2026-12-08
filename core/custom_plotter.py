@@ -2,10 +2,28 @@ import ast
 import io
 import operator
 import tokenize
+from fractions import Fraction
 
 import numpy as np
 
 from core.plotter import FunctionPlotter
+
+
+def _real_power(base, exponent):
+    """Raise base to exponent, keeping real odd roots of negative numbers.
+
+    NumPy returns NaN for (-8) ** (1/3), because for a negative base it only
+    accepts whole-number exponents. But an odd root of a negative number is
+    real: the cube root of -8 is -2. So when the exponent is a fraction p/q
+    with an odd q (1/3, 2/3, 1/5, ...), we use sign(base)**p * |base|**(p/q).
+    Even roots such as x^(1/2) stay NaN for x < 0, which is correct.
+    """
+    if np.ndim(exponent) == 0:
+        fraction = Fraction(float(exponent)).limit_denominator(1000)
+        is_fraction = abs(fraction - exponent) < 1e-12 and fraction.denominator > 1
+        if is_fraction and fraction.denominator % 2 == 1:
+            return np.sign(base) ** fraction.numerator * np.abs(base) ** exponent
+    return np.power(base, exponent)
 
 
 _OPERATIONS = {
@@ -13,7 +31,7 @@ _OPERATIONS = {
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
     ast.Div: operator.truediv,
-    ast.Pow: operator.pow,
+    ast.Pow: _real_power,
 }
 _FUNCTIONS = {
     "sin": np.sin,
