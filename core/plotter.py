@@ -99,29 +99,29 @@ class FunctionPlotter:
 
     #Setting the graph data and setting
     def draw_graph(self, x, y, title: str, zoom_y=False):
-       if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
-        raise ValueError("Cannot plot these values. Try another interval")
+        if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
+            raise ValueError("Cannot plot these values. Try another interval")
 
-       self._axes.clear()
-       self._axes.plot(x, y)
-       self._axes.set_xlim(x[0], x[-1])
-       if zoom_y:  # only custom plots with an asymptote ask for this
-           self._limit_y_range(y)
+        self._axes.clear()
+        self._axes.plot(x, y)
+        self._axes.set_xlim(x[0], x[-1])
+        if zoom_y:  # only custom plots with an asymptote ask for this
+            self._limit_y_range(y)
 
-       # Draw the x-axis (y = 0) and y-axis (x = 0) as black lines.
-       # Save the y-limits first so these lines do not rescale the graph.
-       y_limits = self._axes.get_ylim()
-       self._axes.axhline(0, color="black", linewidth=0.8)
-       self._axes.axvline(0, color="black", linewidth=0.8)
-       self._axes.set_ylim(y_limits)
+        # Draw the x-axis (y = 0) and y-axis (x = 0) as black lines.
+        # Save the y-limits first so these lines do not rescale the graph.
+        y_limits = self._axes.get_ylim()
+        self._axes.axhline(0, color="black", linewidth=0.8)
+        self._axes.axvline(0, color="black", linewidth=0.8)
+        self._axes.set_ylim(y_limits)
 
-       # Title shows the equation and the plotting interval, e.g.
-       # "f(x) = sin(x),  0 ≤ x ≤ 6.28319"  (:g removes extra zeros)
-       self._axes.set_title(f"{title},  {x[0]:g} ≤ x ≤ {x[-1]:g}")
-       self._axes.set_xlabel("X")
-       self._axes.set_ylabel("Y")
-       self._axes.grid(True)
-       self._canvas.draw()
+        # Title shows the equation and the plotting interval, e.g.
+        # "f(x) = sin(x),  0 ≤ x ≤ 6.28319"  (:g removes extra zeros)
+        self._axes.set_title(f"{title},  {x[0]:g} ≤ x ≤ {x[-1]:g}")
+        self._axes.set_xlabel("X")
+        self._axes.set_ylabel("Y")
+        self._axes.grid(True)
+        self._canvas.draw()
 
     def _limit_y_range(self, y):
         # Near an asymptote (tan(x), 1/x) a few huge values make the rest of
