@@ -396,7 +396,7 @@ class ScientificCalculatorGUI(QMainWindow):
                 self.plotter.plot_ln(start, end)
             else:
                 self.plotter.plot_custom(expression, start, end)
-        except (ValueError, ArithmeticError, TypeError) as error:
+        except (ValueError, ArithmeticError, TypeError, RecursionError) as error:
             QMessageBox.warning(self, "Function Plotting", error_message(error))
 
 
@@ -413,6 +413,8 @@ def format_number(value):
 
 
 def error_message(error):
+    if isinstance(error, RecursionError):
+        return "Expression is too long or nested too deeply"
     if isinstance(error, ZeroDivisionError):
         return "Cannot divide by zero"
     if isinstance(error, OverflowError):

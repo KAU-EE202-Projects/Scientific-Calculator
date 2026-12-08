@@ -114,6 +114,7 @@ class FunctionPlotter:
        self._axes.clear()
        self._axes.plot(x, y)
        self._axes.set_xlim(x[0], x[-1])
+       self._limit_y_range(y)
 
        # Draw the x-axis (y = 0) and y-axis (x = 0) as black lines.
        # Save the y-limits first so these lines do not rescale the graph.
@@ -129,6 +130,17 @@ class FunctionPlotter:
        self._axes.set_ylabel("Y")
        self._axes.grid(True)
        self._canvas.draw()
+
+    def _limit_y_range(self, y):
+        # Near an asymptote (tan(x), 1/x) a few huge values make the rest of
+        # the curve look flat. If the extreme 5% at each end stretch the
+        # y-axis more than 10 times, zoom the y-axis onto the middle 90%.
+        finite_y = np.ma.masked_invalid(y).compressed()
+        low, high = np.percentile(finite_y, [5, 95])
+        full_range = finite_y.max() - finite_y.min()
+        if high > low and full_range > 10 * (high - low):
+            margin = 0.2 * (high - low)
+            self._axes.set_ylim(low - margin, high + margin)
 
     def get_canvas(self):
         return self._canvas
