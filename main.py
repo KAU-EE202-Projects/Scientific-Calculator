@@ -183,7 +183,7 @@ class ScientificCalculatorGUI(QMainWindow):
         if self.entry_too_long and key not in ("C", "⌫"):
             self.show_error(f"Maximum {MAX_LENGTH} characters. Backspace or clear to edit.")
             return
-        
+
         if key == "Shift":
             self.set_shift(not self.shift_on)
             return
@@ -279,6 +279,7 @@ class ScientificCalculatorGUI(QMainWindow):
             prefix += "-"
 
         self.set_entry(prefix + text[start:])
+
     def backspace(self):
         self.entry_too_long = False
         self.just_evaluated = False  # go back to editing the expression

@@ -21,27 +21,24 @@ The main focus of this software is to demonstrate proper Object-Oriented Program
 ## 🏗️ Software Architecture (OOP Design)
 The project strictly separates the Graphical User Interface (GUI) from the underlying calculation logic.
 
-- `MainWindow`: Handles PyQt navigation, tabs, and user input events.
-- `CalculatorEngine`: Contains scientific calculation routines and angle mode conversions.
-- `EquationSolver`: Manages linear system calculations and matrix/determinant operations.
-- `FunctionPlotter`: Handles Matplotlib figure rendering and domain range checks.
-- `InputValidator`: Validates inputs and catches runtime exceptions (e.g., division by zero, invalid log ranges).
+- `ScientificCalculatorGUI` (`main.py`): Loads `calculator.ui`, handles the three pages (calculator, equation solver, plotter) and solves the 2x2 system with `numpy.linalg.solve`.
+- `ScientificCalculator` (`core/calculator.py`): Scientific calculation routines, expression evaluation and Degree / Radian modes.
+- `FunctionPlotter` (`core/plotter.py`): Draws the seven built-in functions with Matplotlib inside PyQt.
+- `custom_plotter` (`core/custom_plotter.py`): Inherits `FunctionPlotter` and plots user-typed expressions with a safe parser (no `eval()`).
+- `InputValidator` (`core/validator.py`): Validates inputs and catches runtime errors (e.g., division by zero, invalid log ranges).
 
 ---
 
 ## 📁 Repository Structure
 ```text
 Scientific-Calculator/
-│── main.py                    # Main application entry point
-│── ui/                        # PyQt User Interface components
-│   ├── main_window.py         # Main window setup & navigation
-│   └── styles.qss             # Custom UI styling (Optional)
+│── main.py                    # Main application entry point (GUI logic)
+│── calculator.ui              # Qt Designer layout of the window
 │── core/                      # Business logic and OOP engines
 │   ├── calculator.py          # Scientific calculation engine
-│   ├── solver.py              # 2-Equation system solver
-│   └── plotter.py             # Matplotlib plotting engine
-│   └── expression_parser.py   # User-defined function parser & validator
-│── utils/                     # Helper scripts
+│   ├── plotter.py             # Matplotlib plotting engine (built-in functions)
+│   ├── custom_plotter.py      # User-defined function parser & plotter
 │   └── validator.py           # Input validation & error handling
 │── docs/                      # Project documentation & UML diagrams
 └── README.md                  # Project overview
+```
