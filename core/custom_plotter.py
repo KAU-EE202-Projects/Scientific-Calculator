@@ -157,4 +157,7 @@ class custom_plotter(FunctionPlotter):
         indices = np.flatnonzero(gaps)
         x = np.insert(x, indices + 1, x[indices])
         y = np.insert(y, indices + 1, np.nan)
-        self.draw_graph(x, np.ma.masked_invalid(y), f"f(x) = {expression}")
+        # Zoom the y-axis only when there is an asymptote (tan, 1/x), so
+        # steep curves like exp(x) keep their full height.
+        self.draw_graph(x, np.ma.masked_invalid(y), f"f(x) = {expression}",
+                        zoom_y=gaps.any())
