@@ -91,6 +91,9 @@ class CustomFunctionPlotter(FunctionPlotter):
                 np.isfinite(left) & np.isfinite(right)
                 & (np.signbit(left) != np.signbit(right))
             )
+            # A denominator that is exactly 0 at a sample (for example an
+            # interval that starts at x = 0) is also an asymptote.
+            gaps[:] |= (left == 0) | (right == 0)
 
         def calculate(node):
             if isinstance(node, ast.Constant) and type(node.value) in (int, float):
