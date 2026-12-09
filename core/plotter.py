@@ -101,6 +101,11 @@ class FunctionPlotter:
     def draw_graph(self, x, y, title: str, zoom_y=False):
         if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
             raise ValueError("Cannot plot these values. Try another interval")
+        # Matplotlib adds a small margin above and below the curve. Values close to
+        # the largest float (about 1.8e308) make that margin overflow and the graph
+        # comes out empty, so stop with the same message instead.
+        if np.max(np.abs(y)) > 1e306:
+            raise ValueError("Cannot plot these values. Try another interval")
 
         self._axes.clear()
         self._axes.plot(x, y)

@@ -1,7 +1,6 @@
 import math
 import os
 import sys
-import numpy as np
 
 from PyQt6 import uic
 from PyQt6.QtCore import Qt
@@ -9,7 +8,8 @@ from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import QApplication, QMainWindow, QMenu, QMessageBox, QPushButton, QVBoxLayout
 
 from core.calculator import ScientificCalculator
-from core.custom_plotter import custom_plotter
+from core.custom_plotter import CustomFunctionPlotter
+from core.solver import EquationSolver
 from core.validator import InputValidator
 
 UI_FILE = os.path.join(os.path.dirname(__file__), "calculator.ui")
@@ -54,7 +54,8 @@ class ScientificCalculatorGUI(QMainWindow):
 
         # Logic classes written by the team
         self.calc = ScientificCalculator(mode="degree")
-        self.plotter = custom_plotter()
+        self.solver = EquationSolver()
+        self.plotter = CustomFunctionPlotter()
         self.validator = InputValidator()
 
         # What the calculator remembers
@@ -353,13 +354,7 @@ class ScientificCalculatorGUI(QMainWindow):
             a1, b1, c1, a2, b2, c2 = self.validator.validate_equation_coeffs(
                 self.a1.text(), self.b1.text(), self.c1.text(),
                 self.a2.text(), self.b2.text(), self.c2.text())
-            A = [[a1, b1], [a2, b2]]
-            b = [c1, c2]
-
-            if np.linalg.matrix_rank(A) < 2:
-                raise ValueError("No reliable unique solution")
-
-            x, y = np.linalg.solve(A, b)
+            x, y = self.solver.solve_system(a1, b1, c1, a2, b2, c2)
             self.lblResult.setText(f"x = {format_number(round(x, 3))}\ny = {format_number(round(y, 3))}")
         except (ValueError, ArithmeticError) as error:
             self.lblResult.setText("")
