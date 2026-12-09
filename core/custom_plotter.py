@@ -160,7 +160,9 @@ class CustomFunctionPlotter(FunctionPlotter):
         indices = np.flatnonzero(gaps)
         x = np.insert(x, indices + 1, x[indices])
         y = np.insert(y, indices + 1, np.nan)
-        # Zoom the y-axis only when there is an asymptote (tan, 1/x), so
+        # Asymptote (tan, 1/x): cut off the huge values near it.
+        # Otherwise only zoom if small turning points would look flat, so
         # steep curves like exp(x) keep their full height.
+        zoom = "asymptote" if gaps.any() else "turning points"
         self.draw_graph(x, np.ma.masked_invalid(y), f"f(x) = {expression}",
-                        zoom_y=gaps.any())
+                        zoom_y=zoom)
