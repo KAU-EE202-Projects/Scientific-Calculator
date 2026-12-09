@@ -98,7 +98,7 @@ class FunctionPlotter:
         self.draw_graph(x_axes, y_axes , "f(x) = ln(x)")
 
     #Setting the graph data and setting
-    def draw_graph(self, x, y, title: str, zoom_y=False):
+    def draw_graph(self, x, y, title: str, zoom_y=None):
         if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
             raise ValueError("Cannot plot these values. Try another interval")
         # Matplotlib adds a small margin above and below the curve. Values close to
@@ -110,8 +110,11 @@ class FunctionPlotter:
         self._axes.clear()
         self._axes.plot(x, y)
         self._axes.set_xlim(x[0], x[-1])
-        if zoom_y:  # only custom plots with an asymptote ask for this
+        # Only custom plots ask for a zoom; the built-in plots keep the full curve.
+        if zoom_y == "asymptote":
             self._limit_y_range(y)
+        elif zoom_y == "turning points":
+            self._show_turning_points(y)
 
         # Draw the x-axis (y = 0) and y-axis (x = 0) as black lines.
         # Save the y-limits first so these lines do not rescale the graph.
@@ -138,6 +141,24 @@ class FunctionPlotter:
         if high > low and full_range > 10 * (high - low):
             margin = 0.2 * (high - low)
             self._axes.set_ylim(low - margin, high + margin)
+
+    def _show_turning_points(self, y):
+        # A curve that grows very fast, like x^2*e^x, can hide its small hills
+        # and valleys: they become less than 1% of the y-axis and look flat.
+        # A turning point is where the slope changes sign. If the turning
+        # points are that small, zoom the y-axis onto them (2 times their
+        # height above and below), so the steep part leaves the graph like Desmos.
+        y = np.ma.filled(y, np.nan)
+        slope = np.diff(y)
+        is_turning = slope[:-1] * slope[1:] < 0
+        turning_y = y[1:-1][is_turning]
+        if turning_y.size < 2:
+            return
+        low, high = turning_y.min(), turning_y.max()
+        height = high - low
+        full_range = np.nanmax(y) - np.nanmin(y)
+        if height > 0 and full_range > 100 * height:
+            self._axes.set_ylim(low - 2 * height, high + 2 * height)
 
     def get_canvas(self):
         return self._canvas
