@@ -78,7 +78,7 @@ def _parse_expression(expression):
         raise ValueError("Invalid expression. Example: sin(2pi*x)") from error
 
 
-class custom_plotter(FunctionPlotter):
+class CustomFunctionPlotter(FunctionPlotter):
     def _evaluate(self, expression, x):
         tree = _parse_expression(expression)
         gaps = np.zeros(max(x.size - 1, 0), dtype=bool)
