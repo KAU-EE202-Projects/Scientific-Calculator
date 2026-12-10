@@ -1,4 +1,6 @@
+import ast
 import math
+import re
 
 
 # Scientific Calculator Logic (OOP Engine)
@@ -28,15 +30,15 @@ class ScientificCalculator:
 
     def sin(self, angle):
         rad = math.radians(angle) if self.angleMode == "degree" else angle
-        return math.sin(rad)
+        return round(math.sin(rad), 15)
 
     def cos(self, angle):
         rad = math.radians(angle) if self.angleMode == "degree" else angle
-        return math.cos(rad)
+        return round(math.cos(rad), 15)
 
     def tan(self, angle):
         rad = math.radians(angle) if self.angleMode == "degree" else angle
-        return math.tan(rad)
+        return round(math.tan(rad), 15)
 
     def arcsin(self, value):
         rad = math.asin(value)
@@ -79,153 +81,113 @@ class ScientificCalculator:
 
     # ================= evaluating a whole expression =================
     # The user types a full expression, e.g. 4+5×10+sin(15).
-    # It is read in the mathematical order, strongest first:
-    #   1. brackets and functions   ( )  sin(  √(  ln( ...
-    #   2. factorial                5!
-    #   3. power                    2^3
-    #   4. sign                     -5
-    #   5. multiply and divide      ×  ÷   (also 2π, 3(4+5), 2sin(30))
-    #   6. add and subtract         +  -
-    # Every operation is done by the methods above (add, multiply, sin ...).
+    # It is rewritten in Python syntax ("4+5*10+sin(15)"), then Python's own
+    # ast module reads it in the correct mathematical order:
+    #   brackets and functions, then powers, then × ÷, then + -
+    # Every operation is then done by the methods above (add, multiply, sin ...).
 
     FUNCTIONS = ["sin⁻¹", "cos⁻¹", "tan⁻¹", "sin", "cos", "tan", "ln", "log", "√", "e^"]
+
+    # Calculator text -> Python text (longer names first).
+    # Spaces keep "××" from becoming "**" (a power).
+    TO_PYTHON = [("sin⁻¹", "asin"), ("cos⁻¹", "acos"), ("tan⁻¹", "atan"), ("√", "sqrt"),
+                 ("e^", "exp"), ("π", "pi"), ("Ans", "ans"), ("×", " * "), ("÷", " / "), ("^", " ** ")]
+
+    # Python function name -> calculator function name
+    FROM_PYTHON = {"asin": "sin⁻¹", "acos": "cos⁻¹", "atan": "tan⁻¹", "sqrt": "√", "exp": "e^"}
 
     def evaluate(self, expression, validator):
         self.currentExpression = expression
         self.validator = validator
-        self.tokens = self.split_into_tokens(expression)
-        self.position = 0
 
-        if not self.tokens:
-            raise ValueError("Syntax error")
-        result = self.read_sum()
-        if self.position < len(self.tokens):
-            raise ValueError("Syntax error")  # something is left over, e.g. an extra ")"
-        return result
+        text = expression
+        for old, new in self.TO_PYTHON:
+            text = text.replace(old, new)
+        text = re.sub(r"(?<![\d.])0+(?=\d)", "", text)  # 007 -> 7 (Python refuses leading zeros)
+        text = self.wrap_factorials(self.add_hidden_multiplication(text))
 
-    def split_into_tokens(self, text):
-        # "12+sin(30)" -> [12.0, "+", "sin", "(", 30.0, ")"]
-        tokens = []
-        i = 0
-        while i < len(text):
-            char = text[i]
-            if char == " ":
-                i += 1
-            elif char.isdigit() or char == ".":
-                start = i
-                while i < len(text) and (text[i].isdigit() or text[i] == "."):
-                    i += 1
-                number = text[start:i]
-                if number == "." or number.count(".") > 1:
-                    raise ValueError("Syntax error")
-                tokens.append(float(number))
-            elif text.startswith("Ans", i):
-                tokens.append("Ans")
-                i += 3
-            else:
-                for name in self.FUNCTIONS:
-                    if text.startswith(name, i):
-                        tokens.append(name)
-                        i += len(name)
+        try:
+            tree = ast.parse(text, mode="eval")
+        except SyntaxError:
+            raise ValueError("Syntax error") from None
+        return self.calculate(tree.body)
+
+    def add_hidden_multiplication(self, text):
+        # 2pi -> 2*pi,  3(4+5) -> 3*(4+5),  2sin(30) -> 2*sin(30),  5!2 -> 5!*2
+        text = re.sub(r"(?<=[\d.)!])(?=[a-z(])", "*", text)
+        text = re.sub(r"(?<=[)!])(?=[\d.])", "*", text)
+        return re.sub(r"(?<=pi|ns)(?=[\d.(a-z])", "*", text)  # after pi and ans
+
+    def wrap_factorials(self, text):
+        # Python has no "!": 5! -> fact(5),  (2+3)! -> fact((2+3)),  sqrt(9)! -> fact(sqrt(9))
+        while "!" in text:
+            end = text.index("!")
+            start = end
+            if text[start - 1:start] == ")":
+                depth = 0
+                while start > 0:
+                    start -= 1
+                    depth += {")": 1, "(": -1}.get(text[start], 0)
+                    if depth == 0:
                         break
-                else:
-                    if char not in "+-×÷^!()π":
-                        raise ValueError("Syntax error")
-                    tokens.append(char)
-                    i += 1
-        return tokens
-
-    def peek(self):
-        if self.position < len(self.tokens):
-            return self.tokens[self.position]
-        return None
-
-    def take(self):
-        token = self.peek()
-        self.position += 1
-        return token
-
-    def starts_value(self, token):
-        return isinstance(token, float) or token in ("π", "Ans", "(") or token in self.FUNCTIONS
-
-    def read_sum(self):
-        result = self.read_product()
-        while self.peek() in ("+", "-"):
-            if self.take() == "+":
-                result = self.add(result, self.read_product())
+                if depth != 0:
+                    raise ValueError("Syntax error")
+                while start > 0 and text[start - 1].isalpha():  # function name before "("
+                    start -= 1
             else:
-                result = self.subtract(result, self.read_product())
-        return result
+                while start > 0 and (text[start - 1].isalnum() or text[start - 1] == "."):
+                    start -= 1
+            if start == end:
+                raise ValueError("Syntax error")  # "!" with nothing before it
+            text = text[:start] + "fact(" + text[start:end] + ")" + text[end + 1:]
+        return text
 
-    def read_product(self):
-        result = self.read_sign()
-        while True:
-            token = self.peek()
-            if token == "×":
-                self.take()
-                result = self.multiply(result, self.read_sign())
-            elif token == "÷":
-                self.take()
-                divisor = self.validator.validate_non_zero(self.read_sign())
-                result = self.divide(result, divisor)
-            elif self.starts_value(token):
-                # no sign between two values means multiply: 2π, 3(4+5), 2sin(30)
-                result = self.multiply(result, self.read_sign())
-            else:
-                return result
+    def calculate(self, node):
+        # A number: 5
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return float(node.value)
 
-    def read_sign(self):
-        if self.peek() == "-":
-            self.take()
-            return self.multiply(-1, self.read_sign())
-        if self.peek() == "+":
-            self.take()
-            return self.read_sign()
-        return self.read_power()
-
-    def read_power(self):
-        base = self.read_factorial()
-        if self.peek() == "^":
-            self.take()
-            exponent = self.read_sign()  # allows 2^-1, and 2^3^2 = 2^(3^2)
-            base, exponent = self.validator.validate_power(base, exponent)
-            return self.power(base, exponent)
-        return base
-
-    def read_factorial(self):
-        value = self.read_value()
-        while self.peek() == "!":
-            self.take()
-            value = self.validator.validate_domain("factorial", value)
-            if value > 170:
-                raise OverflowError("Result is too large")
-            value = self.factorial(value)
-        return value
-
-    def read_value(self):
-        token = self.take()
-        if isinstance(token, float):
-            return token
-        if token == "π":
+        # A name: pi or ans
+        if isinstance(node, ast.Name) and node.id == "pi":
             return self.pi()
-        if token == "Ans":
+        if isinstance(node, ast.Name) and node.id == "ans":
             return self.get_memory()
-        if token == "(":
-            return self.read_inside_brackets()
-        if token in self.FUNCTIONS:
-            if self.take() != "(":
-                raise ValueError("Syntax error")
-            return self.apply_function(token, self.read_inside_brackets())
-        raise ValueError("Syntax error")  # e.g. "5+" or "×5" or "()"
 
-    def read_inside_brackets(self):
-        value = self.read_sum()
-        if self.peek() == ")":
-            self.take()
-        elif self.peek() is not None:
-            raise ValueError("Syntax error")
-        # reaching the end without ")" is allowed: the bracket closes itself
-        return value
+        # A sign: -5 or +5
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return self.multiply(-1, self.calculate(node.operand))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.UAdd):
+            return self.calculate(node.operand)
+
+        # An operation between two values: a + b, a * b, a ** b ...
+        if isinstance(node, ast.BinOp):
+            a = self.calculate(node.left)
+            b = self.calculate(node.right)
+            if isinstance(node.op, ast.Add):
+                return self.add(a, b)
+            if isinstance(node.op, ast.Sub):
+                return self.subtract(a, b)
+            if isinstance(node.op, ast.Mult):
+                return self.multiply(a, b)
+            if isinstance(node.op, ast.Div):
+                return self.divide(a, self.validator.validate_non_zero(b))
+            if isinstance(node.op, ast.Pow):
+                return self.power(*self.validator.validate_power(a, b))
+
+        # A function: sin(30), sqrt(16), fact(5) ...
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and len(node.args) == 1:
+            name = node.func.id
+            value = self.calculate(node.args[0])
+            if name == "fact":
+                value = self.validator.validate_domain("factorial", value)
+                if value > 170:
+                    raise OverflowError("Result is too large")
+                return self.factorial(value)
+            name = self.FROM_PYTHON.get(name, name)
+            if name in self.FUNCTIONS:
+                return self.apply_function(name, value)
+
+        raise ValueError("Syntax error")  # anything else, e.g. "()" or "5+"
 
     def apply_function(self, name, value):
         value = self.validator.validate_domain(name, value)
@@ -254,4 +216,4 @@ class ScientificCalculator:
             return self.ln(value)
         if name == "log":
             return self.log(value)
-        return self.exp(value)  # "e^"
+        return self.exp(value)  
