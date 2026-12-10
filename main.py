@@ -33,8 +33,8 @@ KEY_TEXT = {
 # After "=", these keys continue from the answer: "=" then "+" gives "Ans+"
 CONTINUE_KEYS = ["+", "-", "×", "÷", "xʸ", "x!"]
 
-# Parts that the ⌫ key deletes in one go
-WHOLE_PARTS = ["sin⁻¹(", "cos⁻¹(", "tan⁻¹(", "sin(", "cos(", "tan(", "ln(", "log(", "√(", "e^(", "Ans"]
+# Parts that the ⌫ key deletes in one go: every function with its "(", and Ans
+WHOLE_PARTS = [text for text in KEY_TEXT.values() if text.endswith("(")] + ["Ans"]
 
 # Keyboard keys that work like calculator keys
 KEYBOARD = {"*": "×", "/": "÷", "^": "xʸ", "!": "x!"}
@@ -60,7 +60,6 @@ class ScientificCalculatorGUI(QMainWindow):
 
         # What the calculator remembers
         self.expression = ""         # the expression being typed, e.g. "4+5×10"
-        self.entry_too_long = False
         self.just_evaluated = False  # True right after "=" is pressed
         self.shift_on = False
         self.error_shown = False
@@ -137,24 +136,21 @@ class ScientificCalculatorGUI(QMainWindow):
 
     # ================= pages =================
 
+    def show_page(self, page, action, title, width, height):
+        self.stackedWidget.setCurrentWidget(page)
+        action.setChecked(True)
+        self.setWindowTitle(title)
+        self.resize(width, height)
+
     def show_calculator(self):
-        self.stackedWidget.setCurrentWidget(self.calcPage)
-        self.calc_action.setChecked(True)
-        self.setWindowTitle("Scientific Calculator")
-        self.resize(502, 760)
+        self.show_page(self.calcPage, self.calc_action, "Scientific Calculator", 502, 760)
         self.setFocus()  # so the keyboard works on the calculator
 
     def show_solver(self):
-        self.stackedWidget.setCurrentWidget(self.solverPage)
-        self.solver_action.setChecked(True)
-        self.setWindowTitle("Equation Solver")
-        self.resize(502, 430)
+        self.show_page(self.solverPage, self.solver_action, "Equation Solver", 502, 430)
 
     def show_plotter(self):
-        self.stackedWidget.setCurrentWidget(self.plotPage)
-        self.plot_action.setChecked(True)
-        self.setWindowTitle("Function Plotting")
-        self.resize(780, 600)
+        self.show_page(self.plotPage, self.plot_action, "Function Plotting", 780, 600)
 
     # ================= calculator page =================
 
@@ -181,10 +177,6 @@ class ScientificCalculatorGUI(QMainWindow):
                 super().keyPressEvent(event)
 
     def press(self, key):
-        if self.entry_too_long and key not in ("C", "⌫"):
-            self.show_error(f"Maximum {MAX_LENGTH} characters. Backspace or clear to edit.")
-            return
-
         if key == "Shift":
             self.set_shift(not self.shift_on)
             return
@@ -234,7 +226,6 @@ class ScientificCalculatorGUI(QMainWindow):
 
     def set_entry(self, text):
         if len(text) > MAX_LENGTH:
-            self.entry_too_long = True
             raise ValueError(f"Maximum {MAX_LENGTH} characters. Backspace or clear to edit.")
         self.expression = text
 
@@ -282,7 +273,6 @@ class ScientificCalculatorGUI(QMainWindow):
         self.set_entry(prefix + text[start:])
 
     def backspace(self):
-        self.entry_too_long = False
         self.just_evaluated = False  # go back to editing the expression
         for part in WHOLE_PARTS:
             if self.expression.endswith(part):
@@ -291,7 +281,6 @@ class ScientificCalculatorGUI(QMainWindow):
         self.expression = self.expression[:-1]
 
     def clear_all(self):
-        self.entry_too_long = False
         self.calc.clear()
         self.expression = ""
         self.just_evaluated = False
@@ -304,7 +293,7 @@ class ScientificCalculatorGUI(QMainWindow):
         # Close brackets the user left open: "√(16" -> "√(16)"
         missing = self.expression.count("(") - self.expression.count(")")
         if missing > 0:
-            self.set_entry(self.expression + ")" * missing)
+            self.expression += ")" * missing
         self.exprLine.setText(self.expression)
 
         result = self.calc.evaluate(self.expression, self.validator)
