@@ -14,7 +14,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas 
 class FunctionPlotter:
 
     def __init__(self):
-        self._figure = Figure()
+        self._figure = Figure(tight_layout=True)  # keep the axis labels and title inside the window
         self._axes = self._figure.add_subplot(111)  # one graph: 1 row, 1 column, plot number 1
         self._canvas = FigureCanvas(self._figure)
         self._num_points = 200
