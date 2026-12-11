@@ -144,8 +144,10 @@ class CustomFunctionPlotter(FunctionPlotter):
             values = np.broadcast_to(calculate(tree), x.shape)
 
         valid = np.isfinite(values)
-        if not valid.any():
-            raise ValueError("No finite real values found at this resolution. Try a narrower interval.")
+        # A line needs at least two points. sqrt(x) on -10 to 0 is real only
+        # at x = 0, and one point alone would leave the graph empty.
+        if valid.sum() < 2:
+            raise ValueError("Not enough real values in this interval to draw a graph. Try another interval.")
         return np.where(valid, values, np.nan), gaps
 
     def evaluate_custom(self, expression: str, x: np.ndarray):
