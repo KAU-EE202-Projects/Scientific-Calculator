@@ -135,7 +135,6 @@ classDiagram
         +plot_ln(start: float, end: float) None
         +draw_graph(x: ndarray, y: ndarray, title: str, zoom_y: str) None
         +get_canvas() FigureCanvasQTAgg
-        +clear_plot() None
         -_trig_samples(start: float, end: float) ndarray
         -_limit_y_range(y: ndarray) None
         -_show_turning_points(y: ndarray) None
@@ -191,5 +190,6 @@ Module-level helper functions (not classes): `format_number()` and `error_messag
 | `EquationSolver` with `determinant()` and `has_unique_solution()` | `EquationSolver.solve_system()` only | `numpy.linalg.matrix_rank()` checks for a unique solution and `numpy.linalg.solve()` finds x and y. |
 | `ScientificCalculator.negate()`, `get_angle_mode()`, `factorial()` returning `int` | No `negate()`/`get_angle_mode()`; sign change is in the GUI's `toggle_sign()`; `factorial()` returns `float`; new `evaluate()` and `pi()` | The calculator reads the whole expression instead of one operation per click. |
 | `FunctionPlotter` attributes `figure`, `axes`, `canvas` | `_figure`, `_axes`, `_canvas`, `_num_points`; new `parse_limit()`, `_trig_samples()`, `_limit_y_range()`, `_show_turning_points()` | Encapsulation, limits like `2*pi`, smooth sine curves, readable y-axis near asymptotes and around small turning points. |
+| `FunctionPlotter.clear_plot()` | Removed | `draw_graph()` already calls `self._axes.clear()` before every new plot, and nothing in the program called `clear_plot()`. |
 | `CustomFunctionPlotter` | Same name and the same two public methods, plus private `_evaluate()` | Matches the code. |
 | No dependencies between logic classes | `ScientificCalculator` uses `InputValidator`; `InputValidator` uses `FunctionPlotter.parse_limit()` | Shows how the classes really talk to each other. |
