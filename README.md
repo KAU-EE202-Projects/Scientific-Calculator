@@ -1,7 +1,7 @@
 # EE202: Object-Oriented Scientific Calculator & Tools
 
 ![Python Version](https://img.shields.io/badge/Python-3.x-blue.svg)
-![GUI Framework](https://img.shields.io/badge/GUI-PyQt5%2FPyQt6-green.svg)
+![GUI Framework](https://img.shields.io/badge/GUI-PyQt6-green.svg)
 ![License](https://img.shields.io/badge/Course-EE202--Fall%202026-orange)
 
 ## 📌 Project Overview
