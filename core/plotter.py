@@ -162,7 +162,3 @@ class FunctionPlotter:
 
     def get_canvas(self):
         return self._canvas
-
-    def clear_plot(self):
-        self._axes.clear()
-        self._canvas.draw()
